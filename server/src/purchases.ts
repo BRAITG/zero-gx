@@ -12,6 +12,12 @@ const MAX_TOKEN_LENGTH = 2048;
 const PURCHASE_INVALID = "The purchase token is invalid.";
 const PURCHASE_INACTIVE = "The purchase is no longer active.";
 const UNAVAILABLE = "Purchase verification is temporarily unavailable.";
+const GOOGLE_ERROR_CODES = new Set([
+  "UNAUTHENTICATED", "PERMISSION_DENIED", "INVALID_ARGUMENT", "NOT_FOUND", "FAILED_PRECONDITION",
+  "RESOURCE_EXHAUSTED", "INTERNAL", "UNAVAILABLE", "DEADLINE_EXCEEDED",
+  "authError", "permissionDenied", "forbidden", "notFound", "rateLimitExceeded", "quotaExceeded", "backendError",
+  "invalid_grant", "invalid_client", "invalid_scope", "unauthorized_client",
+]);
 
 type PurchaseRejection = { status: 404 | 409; code: "purchase_invalid" | "purchase_inactive"; message: string };
 type PurchaseState = { state: "PENDING" } | { state: "PURCHASED"; acknowledged: boolean };
@@ -52,7 +58,7 @@ async function googleFailure(step: string, response: Response): Promise<GoogleFa
     body = null;
   }
   const error = isObject(body) ? body.error : undefined;
-  const enumOf = (value: unknown) => (typeof value === "string" && /^[A-Za-z_]{1,64}$/.test(value) ? value : "-");
+  const enumOf = (value: unknown) => (typeof value === "string" && GOOGLE_ERROR_CODES.has(value) ? value : "-");
   const reasons = isObject(error) && Array.isArray(error.errors) && isObject(error.errors[0]) ? error.errors[0].reason : undefined;
   const detail = isObject(error) ? `${enumOf(error.status)} ${enumOf(reasons)}` : enumOf(error); // OAuth answers {"error": "invalid_grant"}
   return new GoogleFailure(`${step} ${response.status} ${detail}`);

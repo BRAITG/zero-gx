@@ -378,10 +378,13 @@ describe("POST /purchases/ad-free", () => {
     await expectError(await postPurchase({ purchaseToken: TOKEN }, await testEnv()), 503);
     fakeGoogle(() => Response.json({}), () => Response.json({ error: "invalid_grant", error_description: GOOGLE_ERROR_BODY }, { status: 400 }));
     await expectError(await postPurchase({ purchaseToken: TOKEN }, await testEnv()), 503);
+    fakeGoogle(() => Response.json({ error: { status: "privatePlayerName", errors: [{ reason: "privateTokenValue" }] } }, { status: 403 }));
+    await expectError(await postPurchase({ purchaseToken: TOKEN }, await testEnv()), 503);
     const lines = logged.mock.calls.map((call) => call.join(" "));
     expect(lines).toEqual([
       "Purchase verification failed: purchase lookup 403 PERMISSION_DENIED permissionDenied",
       "Purchase verification failed: authorization 400 invalid_grant",
+      "Purchase verification failed: purchase lookup 403 - -",
     ]);
   });
 });

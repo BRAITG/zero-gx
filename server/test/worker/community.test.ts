@@ -622,7 +622,7 @@ describe("cron", () => {
   it("runs every step even when one throws", async () => {
     await env.DEMOS.put("demos/lvl/p_a/orphan.demo.gz", new Uint8Array([1]));
     vi.spyOn(Date, "now").mockReturnValue(Date.now() + 2 * 3600_000);
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const broken = {
       ...testEnv,
       DB: new Proxy(env.DB, {
@@ -640,6 +640,10 @@ describe("cron", () => {
     await runCron(broken, gh.fetchFn);
     expect((await env.DEMOS.list()).objects).toEqual([]);
     expect(gh.calls.length).toBeGreaterThan(0);
+    expect(log.mock.calls).toEqual([
+      [{ event: "cron_step_failed", step: "ranking" }],
+      [{ event: "cron_step_failed", step: "index rebuild", github_status: 500 }],
+    ]);
   });
 });
 

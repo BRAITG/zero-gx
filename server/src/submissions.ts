@@ -4,7 +4,7 @@ import { type Difficulty, isDifficulty, reviewedDifficulty } from "./core/diffic
 import { MAX_LEVEL_BYTES, sha256Hex, validateLevel } from "./core/level";
 import { parLabel } from "./core/par";
 import type { Env } from "./env";
-import { commitIndex, getFile, lastComment, openOrUpdatePullRequest, pullRequestState } from "./github";
+import { commitIndex, getFile, lastComment, logGithubFailure, openOrUpdatePullRequest, pullRequestState } from "./github";
 import { HttpError, readBytes } from "./http";
 import { DELETED_AUTHOR, requireIntegrity, requirePlayer } from "./session";
 import { randomId } from "./util";
@@ -141,7 +141,7 @@ export async function postSubmission(request: Request, env: Env, _params: Record
     if (claimed.meta.changes === 0) throw opening;
   } else if (open) {
     const state = await pullRequestState(env, fetchFn, open.pull_request!).catch((error) => {
-      console.error(error);
+      logGithubFailure("fetch_submission_state", error);
       throw unavailable();
     });
     if (state !== "open") throw new HttpError(409, `Pull request #${open.pull_request} is already ${state}; the review outcome has not reached the server yet.`);
@@ -186,7 +186,7 @@ export async function postSubmission(request: Request, env: Env, _params: Record
       pullRequest: open!.pull_request,
     });
   } catch (error) {
-    console.error(error);
+    logGithubFailure("publish_submission", error);
     // Nothing is published yet: a row this request reserved must not block the level, so release it.
     if (reserved) {
       await env.DB.batch([
@@ -202,8 +202,8 @@ export async function postSubmission(request: Request, env: Env, _params: Record
     try {
       await env.DB.prepare("UPDATE submissions SET pull_request = ?, branch = ?, sha256 = ?, title = ? WHERE id = ?").bind(result.pullRequest, result.branch, sha256, checked.title, open!.id).run();
       break;
-    } catch (error) {
-      console.error(error);
+    } catch {
+      console.error({ event: "submission_record_failed", attempt });
       if (attempt === RECORD_ATTEMPTS) throw new HttpError(502, `Pull request #${result.pullRequest} was opened but could not be recorded; it will be linked when GitHub reports on it.`);
     }
   }

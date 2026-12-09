@@ -2,7 +2,7 @@ import { type Difficulty, isDifficulty, MIN_VOTERS, SCALE } from "./core/difficu
 import { type History, type Label, rate } from "./core/rating";
 import type { Env } from "./env";
 import { communityLabels, tallyQuery } from "./feedback";
-import { getHeadCommit, openIssue } from "./github";
+import { getHeadCommit, GithubError, logGithubFailure, openIssue } from "./github";
 import { HttpError, readJson } from "./http";
 import { VISIBLE, visibleLevel } from "./levels";
 import { playEligibility, STAGE_ELIGIBLE } from "./plays";
@@ -157,7 +157,7 @@ export async function postReport(request: Request, env: Env, params: Record<stri
   } catch (error) {
     // Not reported after all: let the player try again.
     await env.DB.prepare("DELETE FROM reports WHERE player = ? AND level = ?").bind(player.id, level.id).run();
-    console.error(error);
+    logGithubFailure("file_report", error);
     throw new HttpError(502, "The report could not be filed; try again later.");
   }
   return Response.json({ ok: true }, { status: 201 });
@@ -170,7 +170,7 @@ export async function getIndex(request: Request, env: Env, _params: Record<strin
   await requirePlayer(request, env);
   if (!headCache || headCache.expires <= Date.now()) {
     const commit = await getHeadCommit(env, fetchFn).catch((error) => {
-      console.error(error);
+      logGithubFailure("fetch_index_head", error);
       throw new HttpError(502, "The index commit could not be fetched.");
     });
     headCache = { commit, expires: Date.now() + INDEX_CACHE_MS };
@@ -265,7 +265,7 @@ async function step(name: string, run: () => Promise<unknown>): Promise<void> {
   try {
     await run();
   } catch (error) {
-    console.error(`cron: ${name} failed`, error);
+    console.error({ event: "cron_step_failed", step: name, ...(error instanceof GithubError ? { github_status: error.status } : {}) });
   }
 }
 

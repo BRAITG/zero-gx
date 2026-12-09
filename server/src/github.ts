@@ -14,6 +14,11 @@ export class GithubError extends Error {
   }
 }
 
+/** GitHub error messages can include request paths with submission identifiers. */
+export function logGithubFailure(operation: string, error: unknown): void {
+  console.error({ event: "github_failed", operation, status: error instanceof GithubError ? error.status : undefined });
+}
+
 type GithubEnv = Pick<Env, "GITHUB_APP_ID" | "GITHUB_APP_KEY" | "GITHUB_INSTALLATION_ID" | "LEVELS_REPO">;
 /** `fetchFn` is the injection point for tests. */
 type Fetch = typeof fetch;
