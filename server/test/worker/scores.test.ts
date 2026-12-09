@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sha256Hex } from "../../src/core/level";
 import type { Env } from "../../src/env";
 import { boundNonce } from "../../src/session";
@@ -116,13 +116,22 @@ describe("POST /scores", () => {
     expect(await response.json()).toEqual({ points: POINTS_05, rank: 1, best: true });
   });
 
-  it("answers 502 when the fetched level does not match its hash, and caches nothing", async () => {
+  it.each([
+    { file: undefined, reason: "fetch_failed", message: "The level file could not be fetched.", status: 404 },
+    { file: LEVEL_05, reason: "hash_mismatch", message: "The level file did not match its hash.", status: 200 },
+  ])("answers 502 and logs $reason without identifying the level", async ({ file, reason, message, status }) => {
     const { token } = await signIn("s-4", "Di");
-    const net = network({ [OFFICIAL_URL]: LEVEL_05 });
-    const response = await post(token, DEMO_01, net.fetchFn);
-    expect(response.status).toBe(502);
-    expect(await response.json()).toEqual({ error: "The level file did not match its hash." });
-    expect(await env.DEMOS.head(`levels/${SHA_01}.json`)).toBeNull();
+    const net = network(file ? { [OFFICIAL_URL]: file } : {});
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const response = await post(token, DEMO_01, net.fetchFn);
+      expect(response.status).toBe(502);
+      expect(await response.json()).toEqual({ error: message });
+      expect(log.mock.calls).toEqual([[{ event: "score_level_failed", reason, upstream_status: status }]]);
+      expect(await env.DEMOS.head(`levels/${SHA_01}.json`)).toBeNull();
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it("replaces a worse score and deletes its demo", async () => {

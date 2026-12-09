@@ -53,15 +53,19 @@ function match(pattern: string, path: string): Record<string, string> | null {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const path = new URL(request.url).pathname;
+    let route = "unmatched";
     try {
       for (const [method, pattern, handler] of routes) {
         const params = request.method === method ? match(pattern, path) : null;
-        if (params) return await handler(request, env, params);
+        if (params) {
+          route = `${method} ${pattern}`;
+          return await handler(request, env, params);
+        }
       }
       throw new HttpError(404, "Not found.");
     } catch (error) {
       if (error instanceof HttpError) return Response.json({ error: error.message }, { status: error.status });
-      console.error(error);
+      console.error({ event: "request_failed", route, status: 500 });
       return Response.json({ error: "Internal error." }, { status: 500 });
     }
   },

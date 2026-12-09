@@ -293,7 +293,11 @@ describe("POST /purchases/ad-free", () => {
       vi.spyOn(console, "error").mockImplementation(() => {}),
       vi.spyOn(console, "warn").mockImplementation(() => {}),
     ];
-    const diagnostics = async (response: Response) => `${await response.text()} ${JSON.stringify(logged.flatMap((spy) => spy.mock.calls))}`;
+    const diagnostics = async (response: Response) => {
+      const calls = logged.flatMap((spy) => spy.mock.calls);
+      const output = JSON.stringify(calls, (_key, value) => value instanceof Error ? value.stack ?? value.message : value);
+      return `${await response.text()} ${output}`;
+    };
     const tokenUrl = PURCHASE_URL;
     const { calls } = fakeGoogle(() => {
       throw new Error(`${TOKEN} ${fixture.privateKeyPem} ${GOOGLE_ERROR_BODY} ${tokenUrl}`);
@@ -378,10 +382,13 @@ describe("POST /purchases/ad-free", () => {
     await expectError(await postPurchase({ purchaseToken: TOKEN }, await testEnv()), 503);
     fakeGoogle(() => Response.json({}), () => Response.json({ error: "invalid_grant", error_description: GOOGLE_ERROR_BODY }, { status: 400 }));
     await expectError(await postPurchase({ purchaseToken: TOKEN }, await testEnv()), 503);
+    fakeGoogle(() => Response.json({ error: { status: "privatePlayerName", errors: [{ reason: "privateTokenValue" }] } }, { status: 403 }));
+    await expectError(await postPurchase({ purchaseToken: TOKEN }, await testEnv()), 503);
     const lines = logged.mock.calls.map((call) => call.join(" "));
     expect(lines).toEqual([
       "Purchase verification failed: purchase lookup 403 PERMISSION_DENIED permissionDenied",
       "Purchase verification failed: authorization 400 invalid_grant",
+      "Purchase verification failed: purchase lookup 403 - -",
     ]);
   });
 });
