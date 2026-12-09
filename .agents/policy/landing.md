@@ -24,15 +24,15 @@ findings, or merging it.
 
 ## Review bots
 
-Request CodeRabbit and Codex once the review round has stopped and CI is green on the current head. Request them
+Request CodeRabbit, Codex, and Leveret once the review round has stopped and CI is green on the current head. Request them
 again for each later push that changes production logic, once its round has stopped and its CI is green:
 
 - **CodeRabbit:** comment `@coderabbitai review`.
 - **Codex:** comment `@codex review`. If Codex replies that its usage limit is reached, skip it; that does not block
   landing.
 
-Leveret (`leveret-ai[bot]`) reviews eligible PRs automatically. Check its review against the current head.
-No review request or quota check is needed.
+- **Leveret:** post a separate top-level comment containing only `@leveret-ai review`. Check its review
+  against the current head.
 
 Triage findings from all three bots like any other. A fix push that changes production logic starts a new
 round scoped to that push.
