@@ -293,7 +293,11 @@ describe("POST /purchases/ad-free", () => {
       vi.spyOn(console, "error").mockImplementation(() => {}),
       vi.spyOn(console, "warn").mockImplementation(() => {}),
     ];
-    const diagnostics = async (response: Response) => `${await response.text()} ${JSON.stringify(logged.flatMap((spy) => spy.mock.calls))}`;
+    const diagnostics = async (response: Response) => {
+      const calls = logged.flatMap((spy) => spy.mock.calls);
+      const output = JSON.stringify(calls, (_key, value) => value instanceof Error ? value.stack ?? value.message : value);
+      return `${await response.text()} ${output}`;
+    };
     const tokenUrl = PURCHASE_URL;
     const { calls } = fakeGoogle(() => {
       throw new Error(`${TOKEN} ${fixture.privateKeyPem} ${GOOGLE_ERROR_BODY} ${tokenUrl}`);
