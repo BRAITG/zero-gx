@@ -496,9 +496,11 @@ describe("POST /levels/:level/report", () => {
   it("does not retry without the label on a server error", async () => {
     const gh = new Github();
     gh.labelError = 500;
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     expect((await report(gh, "p_a", "lvl_aaaaaaaaaa")).status).toBe(502);
     expect(gh.ops()).toEqual(["POST /issues"]);
     expect(gh.issues).toEqual([]);
+    expect(log.mock.calls).toEqual([[{ event: "github_failed", operation: "file_report", status: 500 }]]);
   });
 
   it("keeps a lone carriage return inside the blockquote", async () => {

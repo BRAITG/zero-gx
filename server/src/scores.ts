@@ -57,9 +57,15 @@ async function levelBytes(env: Env, sha256: string, url: string, fetchFn: typeof
   const cached = await env.DEMOS.get(key);
   if (cached) return new Uint8Array(await cached.arrayBuffer());
   const response = await fetchFn(url).catch(() => null);
-  if (!response?.ok) throw new HttpError(502, "The level file could not be fetched.");
+  if (!response?.ok) {
+    console.error({ event: "score_level_failed", reason: "fetch_failed", upstream_status: response?.status });
+    throw new HttpError(502, "The level file could not be fetched.");
+  }
   const bytes = new Uint8Array(await response.arrayBuffer());
-  if ((await sha256Hex(bytes)) !== sha256) throw new HttpError(502, "The level file did not match its hash.");
+  if ((await sha256Hex(bytes)) !== sha256) {
+    console.error({ event: "score_level_failed", reason: "hash_mismatch", upstream_status: response.status });
+    throw new HttpError(502, "The level file did not match its hash.");
+  }
   await env.DEMOS.put(key, bytes);
   return bytes;
 }

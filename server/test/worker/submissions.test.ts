@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sha256Hex } from "../../src/core/level";
 import type { Env } from "../../src/env";
 import { boundNonce } from "../../src/session";
@@ -805,8 +805,17 @@ describe("recovering from partial failures", () => {
         },
       }) as unknown as D1Database,
     };
-    const response = await submit(token, {}, gh, flaky);
-    expect(response.status).toBe(502);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect((await submit(token, {}, gh, flaky)).status).toBe(502);
+      expect(log.mock.calls).toEqual([
+        [{ event: "submission_record_failed", attempt: 1 }],
+        [{ event: "submission_record_failed", attempt: 2 }],
+        [{ event: "submission_record_failed", attempt: 3 }],
+      ]);
+    } finally {
+      log.mockRestore();
+    }
     expect(gh.where("POST", "/pulls")).toHaveLength(1);
     const [row] = await rows<{ level: string; pull_request: number | null }>("SELECT level, pull_request FROM submissions");
     expect(row!.pull_request).toBeNull();
