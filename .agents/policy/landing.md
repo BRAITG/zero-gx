@@ -31,7 +31,7 @@ again for each later push that changes production logic, once its round has stop
 - **Codex:** comment `@codex review`. If Codex replies that its usage limit is reached, skip it; that does not block
   landing.
 
-- **Leveret:** post a separate top-level comment containing only `@leveret-ai review`. Check its review
+- **Leveret:** post a separate top-level comment containing only `@leveret-dev review`. Check its review
   against the current head.
 
 Triage findings from all three bots like any other. A fix push that changes production logic starts a new
